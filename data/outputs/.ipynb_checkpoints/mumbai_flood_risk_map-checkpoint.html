@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html>
+<head>
+    
+    <meta http-equiv="content-type" content="text/html; charset=UTF-8" />
+    <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.3/dist/leaflet.js"></script>
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.2.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Leaflet.awesome-markers/2.0.2/leaflet.awesome-markers.js"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.3/dist/leaflet.css"/>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.2.2/dist/css/bootstrap.min.css"/>
+    <link rel="stylesheet" href="https://netdna.bootstrapcdn.com/bootstrap/3.0.0/css/bootstrap-glyphicons.css"/>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.2.0/css/all.min.css"/>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/Leaflet.awesome-markers/2.0.2/leaflet.awesome-markers.css"/>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/python-visualization/folium/folium/templates/leaflet.awesome.rotate.min.css"/>
+    
+            <meta name="viewport" content="width=device-width,
+                initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+            <style>
+                #map_74073f973105bb05cec17e61195d5f26 {
+                    position: relative;
+                    width: 100.0%;
+                    height: 100.0%;
+                    left: 0.0%;
+                    top: 0.0%;
+                }
+                .leaflet-container { font-size: 1rem; }
+            </style>
+
+            <style>html, body {
+                width: 100%;
+                height: 100%;
+                margin: 0;
+                padding: 0;
+            }
+            </style>
+
+            <style>#map {
+                position:absolute;
+                top:0;
+                bottom:0;
+                right:0;
+                left:0;
+                }
+            </style>
+
+            <script>
+                L_NO_TOUCH = false;
+                L_DISABLE_3D = false;
+            </script>
+
+        
+</head>
+<body>
+    
+    
+            <div class="folium-map" id="map_74073f973105bb05cec17e61195d5f26" ></div>
+        
+</body>
+<script>
+    
+    
+            var map_74073f973105bb05cec17e61195d5f26 = L.map(
+                "map_74073f973105bb05cec17e61195d5f26",
+                {
+                    center: [19.05, 72.88],
+                    crs: L.CRS.EPSG3857,
+                    ...{
+  "zoom": 11,
+  "zoomControl": true,
+  "preferCanvas": false,
+}
+
+                }
+            );
+
+            
+
+        
+    
+            var tile_layer_83c9a7fc83ad2092d35f869e85192043 = L.tileLayer(
+                "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
+                {
+  "minZoom": 0,
+  "maxZoom": 20,
+  "maxNativeZoom": 20,
+  "noWrap": false,
+  "attribution": "\u0026copy; \u003ca href=\"https://www.openstreetmap.org/copyright\"\u003eOpenStreetMap\u003c/a\u003e contributors \u0026copy; \u003ca href=\"https://carto.com/attributions\"\u003eCARTO\u003c/a\u003e",
+  "subdomains": "abcd",
+  "detectRetina": false,
+  "tms": false,
+  "opacity": 1,
+}
+
+            );
+        
+    
+            tile_layer_83c9a7fc83ad2092d35f869e85192043.addTo(map_74073f973105bb05cec17e61195d5f26);
+        
+    
+            var circle_marker_b9f34efae43745b6567e81a31d015349 = L.circleMarker(
+                [19.039, 72.8527],
+                {"bubblingMouseEvents": true, "color": "#ef4444", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "#ef4444", "fillOpacity": 0.7, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 15.1, "stroke": true, "weight": 3}
+            ).addTo(map_74073f973105bb05cec17e61195d5f26);
+        
+    
+        var popup_39d2159f039598f609f56a809cc68b19 = L.popup({
+  "maxWidth": 200,
+});
+
+        
+            
+                var html_2af073db4a06c1d45ea40c330e3e589c = $(`<div id="html_2af073db4a06c1d45ea40c330e3e589c" style="width: 100.0%; height: 100.0%;"><b>Dharavi</b><br>             Flood Risk Score: <b>75.5</b><br>             Risk Level: <b>HIGH</b><br>             Elevation: 6.0m<br>             Extreme rain days/yr: 8.5<br>             Max single day rain: 251.1mm</div>`)[0];
+                popup_39d2159f039598f609f56a809cc68b19.setContent(html_2af073db4a06c1d45ea40c330e3e589c);
+            
+        
+
+        circle_marker_b9f34efae43745b6567e81a31d015349.bindPopup(popup_39d2159f039598f609f56a809cc68b19)
+        ;
+
+        
+    
+    
+            circle_marker_b9f34efae43745b6567e81a31d015349.bindTooltip(
+                `<div>
+                     Dharavi — HIGH (75.5)
+                 </div>`,
+                {
+  "sticky": true,
+}
+            );
+        
+    
+            var circle_marker_c409747a63856744e88e43f666633049 = L.circleMarker(
+                [18.9067, 72.8147],
+                {"bubblingMouseEvents": true, "color": "#ef4444", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "#ef4444", "fillOpacity": 0.7, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 14.3, "stroke": true, "weight": 3}
+            ).addTo(map_74073f973105bb05cec17e61195d5f26);
+        
+    
+        var popup_36a2f5b407e80aa5a0b09dfe43c79570 = L.popup({
+  "maxWidth": 200,
+});
+
+        
+            
+                var html_5e5cffb4596625b7dd02736cfa39f87c = $(`<div id="html_5e5cffb4596625b7dd02736cfa39f87c" style="width: 100.0%; height: 100.0%;"><b>Colaba</b><br>             Flood Risk Score: <b>71.5</b><br>             Risk Level: <b>HIGH</b><br>             Elevation: 8.0m<br>             Extreme rain days/yr: 7.9<br>             Max single day rain: 251.1mm</div>`)[0];
+                popup_36a2f5b407e80aa5a0b09dfe43c79570.setContent(html_5e5cffb4596625b7dd02736cfa39f87c);
+            
+        
+
+        circle_marker_c409747a63856744e88e43f666633049.bindPopup(popup_36a2f5b407e80aa5a0b09dfe43c79570)
+        ;
+
+        
+    
+    
+            circle_marker_c409747a63856744e88e43f666633049.bindTooltip(
+                `<div>
+                     Colaba — HIGH (71.5)
+                 </div>`,
+                {
+  "sticky": true,
+}
+            );
+        
+    
+            var circle_marker_52394a6bbc0fbf4784be7b711fedb589 = L.circleMarker(
+                [19.0368, 73.0158],
+                {"bubblingMouseEvents": true, "color": "#f97316", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "#f97316", "fillOpacity": 0.7, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 12.3, "stroke": true, "weight": 3}
+            ).addTo(map_74073f973105bb05cec17e61195d5f26);
+        
+    
+        var popup_a225025ceaa2b84f5e3beb562c4d6d18 = L.popup({
+  "maxWidth": 200,
+});
+
+        
+            
+                var html_d88f2d4c71ab59ec291ef26deecf9664 = $(`<div id="html_d88f2d4c71ab59ec291ef26deecf9664" style="width: 100.0%; height: 100.0%;"><b>Navi Mumbai</b><br>             Flood Risk Score: <b>61.5</b><br>             Risk Level: <b>MEDIUM</b><br>             Elevation: 14.0m<br>             Extreme rain days/yr: 6.9<br>             Max single day rain: 251.1mm</div>`)[0];
+                popup_a225025ceaa2b84f5e3beb562c4d6d18.setContent(html_d88f2d4c71ab59ec291ef26deecf9664);
+            
+        
+
+        circle_marker_52394a6bbc0fbf4784be7b711fedb589.bindPopup(popup_a225025ceaa2b84f5e3beb562c4d6d18)
+        ;
+
+        
+    
+    
+            circle_marker_52394a6bbc0fbf4784be7b711fedb589.bindTooltip(
+                `<div>
+                     Navi Mumbai — MEDIUM (61.5)
+                 </div>`,
+                {
+  "sticky": true,
+}
+            );
+        
+    
+            var circle_marker_81bb207890096fb6fab2b9164d0f1c9e = L.circleMarker(
+                [19.0596, 72.8295],
+                {"bubblingMouseEvents": true, "color": "#f97316", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "#f97316", "fillOpacity": 0.7, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 12.18, "stroke": true, "weight": 3}
+            ).addTo(map_74073f973105bb05cec17e61195d5f26);
+        
+    
+        var popup_2e3d96b60c84c97beef578094b24e509 = L.popup({
+  "maxWidth": 200,
+});
+
+        
+            
+                var html_244515a27b3d30affc1d12362810fa27 = $(`<div id="html_244515a27b3d30affc1d12362810fa27" style="width: 100.0%; height: 100.0%;"><b>Bandra West</b><br>             Flood Risk Score: <b>60.9</b><br>             Risk Level: <b>MEDIUM</b><br>             Elevation: 17.0m<br>             Extreme rain days/yr: 8.0<br>             Max single day rain: 251.1mm</div>`)[0];
+                popup_2e3d96b60c84c97beef578094b24e509.setContent(html_244515a27b3d30affc1d12362810fa27);
+            
+        
+
+        circle_marker_81bb207890096fb6fab2b9164d0f1c9e.bindPopup(popup_2e3d96b60c84c97beef578094b24e509)
+        ;
+
+        
+    
+    
+            circle_marker_81bb207890096fb6fab2b9164d0f1c9e.bindTooltip(
+                `<div>
+                     Bandra West — MEDIUM (60.9)
+                 </div>`,
+                {
+  "sticky": true,
+}
+            );
+        
+    
+            var circle_marker_287182169ffe2317767537b0876349b2 = L.circleMarker(
+                [19.2307, 72.8567],
+                {"bubblingMouseEvents": true, "color": "#f97316", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "#f97316", "fillOpacity": 0.7, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 11.72, "stroke": true, "weight": 3}
+            ).addTo(map_74073f973105bb05cec17e61195d5f26);
+        
+    
+        var popup_9ae1f4b49899e19fdc608c42cff4171a = L.popup({
+  "maxWidth": 200,
+});
+
+        
+            
+                var html_4aa1eb7ab8ad6fe1b3104583ef5cadc2 = $(`<div id="html_4aa1eb7ab8ad6fe1b3104583ef5cadc2" style="width: 100.0%; height: 100.0%;"><b>Borivali</b><br>             Flood Risk Score: <b>58.6</b><br>             Risk Level: <b>MEDIUM</b><br>             Elevation: 15.0m<br>             Extreme rain days/yr: 6.2<br>             Max single day rain: 293.1mm</div>`)[0];
+                popup_9ae1f4b49899e19fdc608c42cff4171a.setContent(html_4aa1eb7ab8ad6fe1b3104583ef5cadc2);
+            
+        
+
+        circle_marker_287182169ffe2317767537b0876349b2.bindPopup(popup_9ae1f4b49899e19fdc608c42cff4171a)
+        ;
+
+        
+    
+    
+            circle_marker_287182169ffe2317767537b0876349b2.bindTooltip(
+                `<div>
+                     Borivali — MEDIUM (58.6)
+                 </div>`,
+                {
+  "sticky": true,
+}
+            );
+        
+    
+            var circle_marker_f6cbf9af2597af16b0526d16c12e8eec = L.circleMarker(
+                [19.1176, 72.906],
+                {"bubblingMouseEvents": true, "color": "#22c55e", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "#22c55e", "fillOpacity": 0.7, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 4.76, "stroke": true, "weight": 3}
+            ).addTo(map_74073f973105bb05cec17e61195d5f26);
+        
+    
+        var popup_d400d2a268587c29ab5ff2271c979521 = L.popup({
+  "maxWidth": 200,
+});
+
+        
+            
+                var html_e5adf4818e8aeb1234578fc72f284a7e = $(`<div id="html_e5adf4818e8aeb1234578fc72f284a7e" style="width: 100.0%; height: 100.0%;"><b>Powai</b><br>             Flood Risk Score: <b>23.8</b><br>             Risk Level: <b>LOW</b><br>             Elevation: 44.0m<br>             Extreme rain days/yr: 6.2<br>             Max single day rain: 251.1mm</div>`)[0];
+                popup_d400d2a268587c29ab5ff2271c979521.setContent(html_e5adf4818e8aeb1234578fc72f284a7e);
+            
+        
+
+        circle_marker_f6cbf9af2597af16b0526d16c12e8eec.bindPopup(popup_d400d2a268587c29ab5ff2271c979521)
+        ;
+
+        
+    
+    
+            circle_marker_f6cbf9af2597af16b0526d16c12e8eec.bindTooltip(
+                `<div>
+                     Powai — LOW (23.8)
+                 </div>`,
+                {
+  "sticky": true,
+}
+            );
+        
+</script>
+</html>
