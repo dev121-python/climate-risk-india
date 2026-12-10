@@ -4,6 +4,7 @@
   score  <city> [--csv FILE]   score every location in a city
   report <city> [--out DIR]    scores CSV + risk map + charts
   point  --lat --lon [--name] [--elevation] [--city]   score any spot
+  street <area> [--out DIR] [--dem FILE] [--refresh]  street-level (~90 m) flood map
 """
 
 from __future__ import annotations
@@ -85,6 +86,42 @@ def cmd_point(args) -> None:
         print(f"{k:{width}}  {v}")
 
 
+def cmd_street(args) -> None:
+    from climate_risk.street import build, render, validate
+
+    sm = build.build(args.area, dem_path=args.dem, use_cache=not args.refresh,
+                     progress=lambda msg: print(f"  {msg}", file=sys.stderr))
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    key = args.area.lower()
+    paths = {
+        "map": out / f"{key}_street_flood_map.html",
+        "png": out / f"{key}_street_flood.png",
+        "tif": out / f"{key}_street_flood.tif",
+        "spots": out / f"{key}_flood_spot_check.csv",
+    }
+    render.street_map(sm).save(paths["map"])
+    render.static_png(sm).savefig(paths["png"], dpi=150, bbox_inches="tight")
+    render.save_geotiff(sm, paths["tif"])
+
+    land = sm.score[sm.features["land"]]
+    print(f"\n{sm.area.name}: {land.size:,} land cells of ~90 m, "
+          f"{(land >= 60).mean():.0%} HIGH, {(land >= 35).mean():.0%} MEDIUM or above")
+
+    spots, summary = validate.check_spots(sm)
+    if summary:
+        spots.to_csv(paths["spots"], index=False)
+        print("\nCheck against known flooding spots (percentile = share of the city scoring lower):")
+        print(spots.to_string(index=False))
+        print(f"\nAUC {summary['auc']} (0.5 = no better than chance, 1.0 = perfect); "
+              f"{summary['in_top_20pct']}/{summary['spots']} spots in the top 20%, "
+              f"{summary['in_top_10pct']}/{summary['spots']} in the top 10%")
+    print()
+    for p in paths.values():
+        if p.exists():
+            print(f"Saved {p}")
+
+
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(prog="climate_risk", description="Climate risk scores for Indian cities.")
     sub = p.add_subparsers(dest="command", required=True)
@@ -115,6 +152,15 @@ def main(argv: list[str] | None = None) -> None:
     sp.add_argument("--city", choices=list(C.CITIES), help="use this city's weights")
     add_dates(sp)
     sp.set_defaults(func=cmd_point)
+
+    from climate_risk.street.areas import AREAS
+    sp = sub.add_parser("street", help="street-level (~90 m) flood map")
+    sp.add_argument("area", choices=list(AREAS))
+    sp.add_argument("--out", default=str(DEFAULT_OUT), help="output folder (default data/outputs)")
+    sp.add_argument("--dem", nargs="+", metavar="FILE",
+                    help="local elevation GeoTIFF(s) to use instead of Copernicus (e.g. FABDEM tiles)")
+    sp.add_argument("--refresh", action="store_true", help="download again instead of using the cache")
+    sp.set_defaults(func=cmd_street)
 
     args = p.parse_args(argv)
     try:
