@@ -107,14 +107,40 @@ def test_relative_elevation_finds_hollow_and_ignores_sea():
     assert np.allclose(F.relative_elevation(elev2, land2, 5)[:, 3:], 0)
 
 
-def test_water_proximity():
-    elev = np.array([[0.0, 1.0, 3.0, 9.0]])
-    water = np.array([[True, False, False, False]])
-    dist, above = F.water_proximity(elev, water, (100.0, 50.0))
-    assert dist.tolist() == [[0, 50, 100, 150]]
-    assert above.tolist() == [[0, 1, 3, 9]]
-    d2, a2 = F.water_proximity(elev, np.zeros_like(water), (1, 1))
-    assert np.isinf(d2).all()
+def test_drainage_fills_a_pit():
+    elev = np.full((5, 5), 5.0)
+    elev[1:4, 1:4] = 4.0
+    elev[2, 2] = 2.0
+    none = np.zeros_like(elev, dtype=bool)
+    d = F.drainage(elev, none, none, (1, 1))
+    assert d["sink_depth_m"][2, 2] == pytest.approx(3.0)     # fills to the 5 m rim
+    assert d["sink_depth_m"][1, 1] == pytest.approx(1.0)
+    assert d["sink_depth_m"][0, 0] == 0
+    assert np.isinf(d["height_above_water_m"][2, 2])         # drains off the map edge: unknown
+
+
+def test_drainage_hand_along_slope_to_creek():
+    elev = np.full((5, 7), 100.0)                  # high rim so water drains west, not off edges
+    elev[1:4, 1:6] = np.arange(1, 6)               # land rising eastwards from 1 to 5 m
+    elev[:, 0] = 0.0
+    outlets = np.zeros_like(elev, dtype=bool); outlets[:, 0] = True
+    d = F.drainage(elev, outlets, np.zeros_like(outlets), (10.0, 10.0), stream_area_km2=1e9)
+    assert d["height_above_water_m"][2, 3] == pytest.approx(3.0)
+    assert 30 <= d["water_distance_m"][2, 3] <= 3 * 10 * 2 ** 0.5
+    assert d["water_distance_m"][2, 0] == 0
+    assert d["drainage_area_km2"][2, 1] > d["drainage_area_km2"][2, 5]
+    assert (d["sink_depth_m"] == 0).all()
+
+
+def test_drainage_mapped_drain_is_a_stream():
+    elev = np.full((5, 7), 100.0)
+    elev[1:4, 1:6] = np.arange(1, 6) + 10.0
+    elev[:, 0] = 0.0
+    outlets = np.zeros_like(elev, dtype=bool); outlets[:, 0] = True
+    drain = np.zeros_like(outlets); drain[1:4, 2] = True    # a nallah at 12 m
+    d = F.drainage(elev, outlets, drain, (10.0, 10.0), stream_area_km2=1e9)
+    assert d["height_above_water_m"][2, 4] == pytest.approx(2.0)   # 14 m above the 12 m drain
+    assert d["height_above_water_m"][2, 1] == pytest.approx(11.0)  # downstream of it: the sea
 
 
 def test_land_cover_fractions():
@@ -209,33 +235,34 @@ def test_pipeline_ranks_hollow_and_riverside_above_hill(test_area, loaders):
     assert riverside["score"] > hill["score"]
     assert hollow["values"]["relative_elevation_m"] < -1.5
     assert any("hollow" in r for r in hollow["reasons"])
-    assert any("far from rivers" in r for r in hollow["reasons"])
-    assert any("below the level" in r for r in riverside["reasons"])
+    assert any("closed low spot" in r for r in hollow["reasons"])
+    assert hollow["values"]["sink_depth_m"] > 1
     assert sm.explain(19.05, 72.801)["score"] is None              # sea
     assert sm.explain(30, 80) is None
 
 
 def test_far_water_does_not_count():
     f = {"height_above_water_m": np.array([0.0, 0.0, 0.0]),
-         "water_distance_m": np.array([100.0, 1250.0, 3000.0]),
+         "water_distance_m": np.array([100.0, 900.0, 3000.0]),
          "relative_elevation_m": np.zeros(3), "elevation_m": np.full(3, 20.0),
-         "built_fraction": np.zeros(3)}
+         "built_fraction": np.zeros(3), "sink_depth_m": np.zeros(3)}
     assert model.factor_risks(f)["low_vs_water"].tolist() == [1.0, 0.5, 0.0]
 
 
 def test_either_mechanism_is_enough():
     base = {"land": np.ones(2, bool), "elevation_m": np.full(2, 30.0),
             "water_distance_m": np.full(2, 5000.0), "height_above_water_m": np.full(2, 30.0),
-            "built_fraction": np.zeros(2)}
-    deep_hollow = {**base, "relative_elevation_m": np.array([-3.0, 0.0])}
+            "built_fraction": np.zeros(2), "sink_depth_m": np.zeros(2)}
+    deep_hollow = {**base, "relative_elevation_m": np.array([-3.0, 0.0]),
+                   "sink_depth_m": np.array([1.5, 0.0])}
     s = model.flood_score(deep_hollow)
-    assert s[0] == pytest.approx(70.0) and s[1] == 0.0      # hollow alone -> HIGH
+    assert s[0] == pytest.approx(80.0) and s[1] == 0.0      # closed saucer alone -> HIGH
     creek_side = {**base, "relative_elevation_m": np.zeros(2),
                   "water_distance_m": np.array([0.0, 5000.0]),
                   "height_above_water_m": np.array([0.0, 30.0]), "elevation_m": np.array([0.0, 30.0])}
     assert model.flood_score(creek_side)[0] == pytest.approx(100.0)
     both = {**creek_side, "relative_elevation_m": np.array([-3.0, -3.0])}
-    assert model.flood_score(both)[1] == pytest.approx(70.0)
+    assert model.flood_score(both)[1] == pytest.approx(35.0)
 
 
 def test_paved_raises_score(test_area, loaders):
@@ -244,11 +271,15 @@ def test_paved_raises_score(test_area, loaders):
     assert paved[GRID.cell_of(19.09, 72.89)] == 1 and paved[GRID.cell_of(19.01, 72.89)] == 0
 
 
-def test_cache_is_used(test_area, loaders):
+def test_cache_is_used(test_area, loaders, monkeypatch):
     make(loaders)
     make(loaders)
     assert loaders["calls"] == ["dem"]
     make(loaders, use_cache=False)
+    assert loaders["calls"] == ["dem", "dem"]
+    # A model change (new feature version) reuses the saved downloads instead of re-downloading
+    monkeypatch.setattr(build, "FEATURE_VERSION", 99)
+    make(loaders)
     assert loaders["calls"] == ["dem", "dem"]
 
 
@@ -266,10 +297,14 @@ def test_weights_change_scores(test_area, loaders):
 
 
 def test_validation_on_synthetic_city(test_area, loaders):
-    df, summary = validate.check_spots(make(loaders))
+    sm = make(loaders)
+    df, summary = validate.check_spots(sm)
     assert summary["spots"] == 2
     assert summary["auc"] > 0.8
     assert df.iloc[0]["percentile"] > 80
+    diag = validate.diagnose(sm)
+    assert {"city_median", "spots_median"} <= set(diag.columns)
+    assert diag.iloc[-1]["factor"] == "Final score"
 
 
 def test_render_and_cli(test_area, loaders, monkeypatch, tmp_path, capsys):
@@ -281,11 +316,11 @@ def test_render_and_cli(test_area, loaders, monkeypatch, tmp_path, capsys):
 
     monkeypatch.setattr(areas, "AREAS", {"testville": test_area})
     monkeypatch.setattr(build, "build", lambda *a, **k: sm)
-    cli.main(["street", "testville", "--out", str(tmp_path)])
+    cli.main(["street", "testville", "--out", str(tmp_path), "--diagnose"])
     for name in ["testville_street_flood_map.html", "testville_street_flood.png",
                  "testville_street_flood.tif", "testville_flood_spot_check.csv"]:
         assert (tmp_path / name).stat().st_size > 0, name
     out = capsys.readouterr().out
-    assert "AUC" in out and "Bowl" in out
+    assert "AUC" in out and "Bowl" in out and "city_median" in out
     with rasterio.open(tmp_path / "testville_street_flood.tif") as t:
         assert t.shape == GRID.shape

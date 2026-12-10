@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 from scipy import ndimage
 
+from climate_risk.street import model
 from climate_risk.street.build import StreetMap
 
 SEARCH_RADIUS_CELLS = 2  # ~180 m: absorbs approximate spot coordinates
@@ -44,3 +45,28 @@ def check_spots(sm: StreetMap) -> tuple[pd.DataFrame, dict]:
         "in_top_10pct": int((df["percentile"] >= 90).sum()),
     }
     return df, summary
+
+
+def diagnose(sm: StreetMap) -> pd.DataFrame:
+    """Each factor (0-100) across the city vs at the known flooding spots.
+
+    A factor that is high everywhere (city median near 100) can't tell places apart; a useful
+    factor is clearly higher at the spots than in the city overall.
+    """
+    land = sm.features["land"]
+    risks = {**model.factor_risks(sm.features), **model.mechanism_risks(sm.features)}
+    risks["score"] = sm.score / 100
+    cells = [sm.grid.cell_of(s.lat, s.lon) for s in sm.area.flood_spots]
+    cells = [c for c in cells if c is not None]
+    rows = []
+    for name, arr in risks.items():
+        city = arr[land] * 100
+        spot = np.array([arr[c] for c in cells]) * 100 if cells else np.array([np.nan])
+        rows.append({
+            "factor": model.FACTOR_NAMES.get(name, model.MECHANISM_NAMES.get(name, "Final score")),
+            "city_p10": round(float(np.nanpercentile(city, 10)), 0),
+            "city_median": round(float(np.nanmedian(city)), 0),
+            "city_p90": round(float(np.nanpercentile(city, 90)), 0),
+            "spots_median": round(float(np.nanmedian(spot)), 0),
+        })
+    return pd.DataFrame(rows)

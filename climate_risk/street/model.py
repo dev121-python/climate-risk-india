@@ -11,11 +11,12 @@ import numpy as np
 # from any creek still scores high. Weights are judgement calls, checked against known
 # flooding spots in validate.py, not fitted.
 WEIGHTS = {
-    "pooling": {"hollow": 0.7, "paved": 0.3},
-    "overflow": {"low_vs_water": 0.6, "low_ground": 0.25, "near_water": 0.15},
+    "pooling": {"sink": 0.45, "hollow": 0.35, "paved": 0.20},
+    "overflow": {"low_vs_water": 0.60, "low_ground": 0.25, "near_water": 0.15},
 }
 FACTOR_NAMES = {
-    "hollow": "In a hollow",
+    "sink": "Closed low spot (water can't drain)",
+    "hollow": "Lower than the neighbourhood",
     "paved": "Paved / built-up",
     "low_vs_water": "Low compared with nearby water",
     "low_ground": "Low ground",
@@ -23,14 +24,16 @@ FACTOR_NAMES = {
 }
 MECHANISM_NAMES = {"pooling": "Rain pooling", "overflow": "Creek / river / sea overflow"}
 
-# Scale of each factor: the value at which it reaches full risk.
-HEIGHT_ABOVE_WATER_SAFE_M = 6.0   # 6 m+ above the nearest creek/sea = no risk from this factor
-HOLLOW_FULL_M = 3.0               # 3 m+ below the neighbourhood average = full risk
-ELEVATION_SAFE_M = 10.0           # Mumbai spring high tides reach ~2.5 m above mean sea level
-NEAR_WATER_M = 500.0
-# Height above water only matters near that water: full effect within 500 m, none past 2 km.
-WATER_INFLUENCE_FULL_M = 500.0
-WATER_INFLUENCE_ZERO_M = 2000.0
+# Scale of each factor: the value at which it reaches full risk. Mumbai is flat and coastal,
+# so these are tight: a few metres separate streets that flood from streets that don't.
+SINK_FULL_M = 1.0                 # 1 m+ of standing water before it could spill out
+HOLLOW_FULL_M = 3.0               # 3 m+ below the neighbourhood average
+HEIGHT_ABOVE_WATER_SAFE_M = 3.0   # 3 m+ above the stream it drains to (along the flow path)
+ELEVATION_SAFE_M = 6.0            # spring high tides reach ~2.5 m above mean sea level
+NEAR_WATER_M = 300.0              # flow distance to that stream
+# Height above water only matters near that water: full within 300 m, none past 1.5 km.
+WATER_INFLUENCE_FULL_M = 300.0
+WATER_INFLUENCE_ZERO_M = 1500.0
 
 
 def factor_risks(f: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
@@ -39,6 +42,7 @@ def factor_risks(f: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
     influence = clip((WATER_INFLUENCE_ZERO_M - f["water_distance_m"])
                      / (WATER_INFLUENCE_ZERO_M - WATER_INFLUENCE_FULL_M))
     return {
+        "sink": clip(f["sink_depth_m"] / SINK_FULL_M),
         "low_vs_water": clip(1 - f["height_above_water_m"] / HEIGHT_ABOVE_WATER_SAFE_M) * influence,
         "hollow": clip(-f["relative_elevation_m"] / HOLLOW_FULL_M),
         "low_ground": clip(1 - f["elevation_m"] / ELEVATION_SAFE_M),
@@ -79,14 +83,17 @@ def explain(f: dict[str, np.ndarray], score: np.ndarray, row: int, col: int) -> 
 
     reasons = []
     hw, rel, dist = v["height_above_water_m"], v["relative_elevation_m"], v["water_distance_m"]
+    if v["sink_depth_m"] >= 0.2:
+        reasons.append(f"a closed low spot: water could stand {v['sink_depth_m']:.1f} m deep "
+                       f"before it drains away")
     if dist <= WATER_INFLUENCE_ZERO_M:
-        where = "the nearest water" if dist > 0 else "the creek or drain in this square"
+        where = "the creek, drain or sea it drains to" if dist > 0 else "a creek or drain in this square"
         if hw < 0.5:
-            reasons.append(f"at or below the level of {where}" + (f", {dist:.0f} m away" if dist else ""))
+            reasons.append(f"at the level of {where}" + (f", {dist:.0f} m downhill" if dist else ""))
         else:
-            reasons.append(f"{hw:.1f} m above {where}" + (f", {dist:.0f} m away" if dist else ""))
+            reasons.append(f"{hw:.1f} m above {where}" + (f", {dist:.0f} m downhill" if dist else ""))
     elif np.isfinite(dist):
-        reasons.append(f"far from rivers and creeks ({dist / 1000:.1f} km)")
+        reasons.append(f"far from rivers and creeks ({dist / 1000:.1f} km downhill)")
     if rel < -0.5:
         reasons.append(f"{-rel:.1f} m lower than the land around it (a hollow)")
     elif rel > 0.5:

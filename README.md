@@ -56,17 +56,23 @@ Mumbai (about 150,000 of them) gets a 0-100 flood-susceptibility score from:
 
 | Factor | Source (free, no account) | What it captures |
 |---|---|---|
-| Ground height | [Copernicus GLO-30](https://registry.opendata.aws/copernicus-dem/) 30 m elevation | Low land near sea level |
-| **Hollows**: height compared with the land within ~500 m | Copernicus | Saucers where rain pools (Hindmata, subways) |
-| Height above, and distance to, the nearest water | Copernicus + ESA WorldCover + OpenStreetMap rivers, creeks and open drains | Land that floods when a creek or nallah overflows |
+| **Closed low spots**: how deep water would stand before it could drain away | [Copernicus GLO-30](https://registry.opendata.aws/copernicus-dem/) 30 m elevation | Saucers where rain pools (Hindmata, King's Circle) |
+| Height compared with the land within ~500 m | Copernicus | Broader low-lying neighbourhoods |
+| **Height above the creek, drain or sea a street drains to**, measured along the downhill path (HAND), and how far away it is | Copernicus + ESA WorldCover + OpenStreetMap rivers, creeks and open drains | Land that floods when a creek or nallah overflows |
+| Ground height | Copernicus | Low land near sea and high-tide level |
 | Built-up share | [ESA WorldCover](https://registry.opendata.aws/esa-worldcover-vito/) 10 m land cover | Paved ground: rain runs off instead of soaking in |
 
-These combine into two ways a street floods: **rain pooling** (hollows, paving) and
-**overflow** (low land beside creeks, rivers or the sea). A square scores high if either is
-high. Rainfall is left out because it is the same across the city at the resolution available.
+The downhill paths come from a standard "priority-flood" routing of water over the terrain,
+which also gives the depth of every closed low spot.
+
+These combine into two ways a street floods: **rain pooling** (closed low spots, hollows,
+paving) and **overflow** (low land beside creeks, rivers or the sea). A square scores high if
+either is high. Rainfall is left out because it is the same across the city at the resolution
+available.
 
 ```bash
 python -m climate_risk street mumbai
+python -m climate_risk street mumbai --diagnose   # also show how each factor varies
 ```
 The first run downloads about 50-150 MB, reading only the Mumbai part of each file, and takes
 a few minutes; after that it is cached in `data/raw/street/`. It saves to `data/outputs/`:
@@ -93,9 +99,11 @@ them as a check, not training data.
   [FABDEM](https://data.bris.ac.uk/data/dataset/s5hqmjcdj8yo2ibzi9b4ew3sn) (Copernicus with
   buildings removed, free for non-commercial use) tiles N18E072, N18E073, N19E072 and N19E073,
   then run with `--dem` followed by the four file paths.
+- Road underpasses (Milan, Khar, Malad, Andheri subways) are ~20 m wide dips beneath railway
+  embankments: too narrow for 30 m elevation data, which sees the embankment instead. Expect
+  the map to miss them.
 - Storm drains, pumping stations and recent works are not mapped; underground drains are
   missing from OpenStreetMap.
-- "Height above nearest water" uses straight-line distance, not the path water would flow.
 - This is susceptibility: where water would go. It is not a forecast of when.
 
 ## Project layout

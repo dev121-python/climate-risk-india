@@ -49,16 +49,91 @@ def relative_elevation(elev: np.ndarray, land: np.ndarray, window_cells: int) ->
     return elev - mean
 
 
-def water_proximity(elev: np.ndarray, water: np.ndarray, cell_size_m: tuple[float, float]):
-    """Distance (m) to the nearest water cell, and height above that water cell.
+def drainage(elev: np.ndarray, outlets: np.ndarray, streams: np.ndarray,
+             cell_size_m: tuple[float, float], stream_area_km2: float = 1.0) -> dict[str, np.ndarray]:
+    """Route water over the terrain (priority-flood) and measure each cell against its drainage.
 
-    Height above nearest water is a cheap stand-in for HAND (height above nearest drainage):
-    land only a metre or two above a nearby creek floods when the creek overflows.
+    Water is released from the outlets (sea, lakes, creeks) and the land is "flooded" upwards in
+    order of height, so every cell learns the downhill path by which it drains. From that:
+
+    - sink_depth_m: how deep water would stand before spilling out (closed low spots, saucers)
+    - drainage_area_km2: area draining through the cell
+    - height_above_water_m: height above the stream it drains into, along the flow path (HAND)
+    - water_distance_m: distance along that path to the stream
+
+    Streams are the outlets, the mapped rivers/drains in `streams`, and any cell draining at least
+    `stream_area_km2`. Cells on the grid edge that drain off the map have no known stream:
+    their HAND and distance are inf.
     """
-    if not water.any():
-        inf = np.full(elev.shape, np.inf)
-        return inf, inf
-    dist, (ri, ci) = ndimage.distance_transform_edt(~water, sampling=cell_size_m,
-                                                    return_indices=True)
-    height = np.maximum(elev - elev[ri, ci], 0.0)
-    return dist, height
+    import heapq
+
+    rows, cols = elev.shape
+    n = rows * cols
+    z = elev.ravel().tolist()
+    outlet = outlets.ravel()
+    level = [0.0] * n
+    parent = [-1] * n
+    visited = bytearray(n)
+    order = []
+    heap = []
+    counter = 0
+
+    edge = np.zeros(elev.shape, dtype=bool)
+    edge[0, :] = edge[-1, :] = edge[:, 0] = edge[:, -1] = True
+    for i in np.flatnonzero(outlet | edge.ravel()).tolist():
+        visited[i] = 1
+        level[i] = z[i]
+        heap.append((z[i], counter, i))
+        counter += 1
+    heapq.heapify(heap)
+
+    dy, dx = cell_size_m
+    diag = (dy * dy + dx * dx) ** 0.5
+    nbrs = [(-1, -1, diag), (-1, 0, dy), (-1, 1, diag), (0, -1, dx),
+            (0, 1, dx), (1, -1, diag), (1, 0, dy), (1, 1, diag)]
+    step = [0.0] * n
+    while heap:
+        lv, _, i = heapq.heappop(heap)
+        order.append(i)
+        r, c = divmod(i, cols)
+        for drow, dcol, d in nbrs:
+            rr, cc = r + drow, c + dcol
+            if 0 <= rr < rows and 0 <= cc < cols:
+                j = rr * cols + cc
+                if not visited[j]:
+                    visited[j] = 1
+                    lj = z[j] if z[j] > lv else lv
+                    level[j] = lj
+                    parent[j] = i
+                    step[j] = d
+                    heapq.heappush(heap, (lj, counter, j))
+                    counter += 1
+
+    cell_km2 = dy * dx / 1e6
+    acc = [cell_km2] * n
+    for i in reversed(order):
+        p = parent[i]
+        if p >= 0:
+            acc[p] += acc[i]
+
+    is_stream = (outlet | streams.ravel() | (np.array(acc) >= stream_area_km2)).tolist()
+    target = [-1] * n
+    dist = [float("inf")] * n
+    for i in order:
+        if is_stream[i]:
+            target[i], dist[i] = i, 0.0
+        elif parent[i] >= 0 and target[parent[i]] >= 0:
+            target[i], dist[i] = target[parent[i]], dist[parent[i]] + step[i]
+
+    t = np.array(target)
+    zf = elev.ravel().astype(np.float64)
+    hand = np.full(n, np.inf)
+    ok = t >= 0
+    hand[ok] = np.maximum(zf[ok] - zf[t[ok]], 0.0)
+    shape = elev.shape
+    return {
+        "sink_depth_m": (np.array(level) - zf).reshape(shape),
+        "drainage_area_km2": np.array(acc).reshape(shape),
+        "height_above_water_m": hand.reshape(shape),
+        "water_distance_m": np.array(dist).reshape(shape),
+    }

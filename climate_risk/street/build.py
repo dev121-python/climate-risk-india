@@ -15,7 +15,7 @@ from climate_risk.street.grid import Grid
 
 CACHE_DIR = Path(__file__).resolve().parents[2] / "data" / "raw" / "street"
 HOLLOW_WINDOW_M = 1000  # "lower than the land within ~500 m each way"
-FEATURE_VERSION = 1     # bump when feature maths changes, to ignore old caches
+FEATURE_VERSION = 2     # bump when feature maths changes, to ignore old caches
 
 
 @dataclass
@@ -43,26 +43,24 @@ def compute_features(grid: Grid, dem_fine: np.ndarray, wc_fine: np.ndarray,
     cover = F.land_cover_fractions(wc_fine, sources.WORLDCOVER_FACTOR)
     no_data = F.block_reduce((wc_fine == 0).astype(np.float32), sources.WORLDCOVER_FACTOR)
 
-    # Cells to score: mostly land. Water reference: open water/sea plus mapped creeks and drains.
+    # Cells to score: mostly land. Outlets: sea, lakes, creeks, mangroves. Mapped rivers and
+    # open drains count as streams that land drains into, but not as outlets.
     land = (cover["water_fraction"] + no_data) < 0.5
-    water_ref = ~land | osm_water
 
     dy, dx = grid.cell_size_m
     window = max(3, int(round(HOLLOW_WINDOW_M / ((dy + dx) / 2))) | 1)
-    dist, above = F.water_proximity(elev, water_ref, (dy, dx))
     return {
         "land": land,
         "elevation_m": elev,
         "relative_elevation_m": F.relative_elevation(elev, land, window),
-        "water_distance_m": dist,
-        "height_above_water_m": above,
+        **F.drainage(elev, ~land, osm_water & land, (dy, dx)),
         **cover,
     }
 
 
-def _cache_file(key: str, dem_path) -> Path:
+def _cache_file(key: str, dem_path, raw: bool = False) -> Path:
     tag = "custom-dem" if dem_path else "copernicus"
-    return CACHE_DIR / f"{key}_{tag}_v{FEATURE_VERSION}.npz"
+    return CACHE_DIR / (f"{key}_{tag}_downloads.npz" if raw else f"{key}_{tag}_v{FEATURE_VERSION}.npz")
 
 
 def build(
@@ -84,13 +82,22 @@ def build(
     else:
         load = {"dem": sources.load_dem, "worldcover": sources.load_worldcover,
                 "osm_water": sources.load_osm_water, **(loaders or {})}
-        progress("Elevation (Copernicus 30 m)...")
-        dem = load["dem"](grid, dem_path)
-        progress("Land cover (ESA WorldCover 10 m)...")
-        wc = load["worldcover"](grid)
+        raw = _cache_file(key.lower(), dem_path, raw=True)
+        if use_cache and raw.exists():
+            progress("Using saved downloads...")
+            with np.load(raw) as z:
+                dem, wc = z["dem"], z["worldcover"]
+        else:
+            progress("Elevation (Copernicus 30 m)...")
+            dem = load["dem"](grid, dem_path)
+            progress("Land cover (ESA WorldCover 10 m)...")
+            wc = load["worldcover"](grid)
+            if use_cache:
+                raw.parent.mkdir(parents=True, exist_ok=True)
+                np.savez_compressed(raw, dem=dem, worldcover=wc)
         progress("Rivers and drains (OpenStreetMap)...")
         water = load["osm_water"](grid, CACHE_DIR / f"{key.lower()}_osm_water.json" if use_cache else None)
-        progress("Computing features...")
+        progress("Computing features and tracing water flow...")
         feats = compute_features(grid, dem, wc, water)
         if use_cache:
             path.parent.mkdir(parents=True, exist_ok=True)

@@ -4,7 +4,7 @@
   score  <city> [--csv FILE]   score every location in a city
   report <city> [--out DIR]    scores CSV + risk map + charts
   point  --lat --lon [--name] [--elevation] [--city]   score any spot
-  street <area> [--out DIR] [--dem FILE] [--refresh]  street-level (~90 m) flood map
+  street <area> [--out DIR] [--dem FILE...] [--refresh] [--diagnose]  street-level flood map
 """
 
 from __future__ import annotations
@@ -116,6 +116,9 @@ def cmd_street(args) -> None:
         print(f"\nAUC {summary['auc']} (0.5 = no better than chance, 1.0 = perfect); "
               f"{summary['in_top_20pct']}/{summary['spots']} spots in the top 20%, "
               f"{summary['in_top_10pct']}/{summary['spots']} in the top 10%")
+    if args.diagnose:
+        print("\nFactors (0-100) across the city and at the known flooding spots:")
+        print(validate.diagnose(sm).to_string(index=False))
     print()
     for p in paths.values():
         if p.exists():
@@ -160,6 +163,7 @@ def main(argv: list[str] | None = None) -> None:
     sp.add_argument("--dem", nargs="+", metavar="FILE",
                     help="local elevation GeoTIFF(s) to use instead of Copernicus (e.g. FABDEM tiles)")
     sp.add_argument("--refresh", action="store_true", help="download again instead of using the cache")
+    sp.add_argument("--diagnose", action="store_true", help="show how each factor varies")
     sp.set_defaults(func=cmd_street)
 
     args = p.parse_args(argv)
